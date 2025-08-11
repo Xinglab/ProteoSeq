@@ -42,6 +42,7 @@ If using the Snakemake then its installation script can install a conda environm
 ```
 ./install
 ```
+Estimated installation time: ~15 minutes (Memory: 8 GB, CPU: 8 cores)
 
 ProteoSeq uses [**MS-GF+**](https://msgfplus.github.io) as the search engine to identify peptides in LC-MS/MS datasets. We recommend downloading it from: https://github.com/MSGFPlus/msgfplus/releases/download/v2021.09.06/MSGFPlus_v20210906.zip. Decompress it and set up the path to `MSGFPlus.jar` in the configuration file `snakemake_config.yaml`. Java is required for running MS-GF+, for more information, please refer to the [documentation](https://msgfplus.github.io/msgfplus/) of MS-GF+.
 ```
@@ -64,6 +65,7 @@ The `snakemake_config.yaml` uses the paths for the test data by default. ProteoS
 ```
 ./run
 ```
+Estimated running time: ~30 minutes (Memory: 8 GB, CPU: 8 cores)
 
 ## 3. Input files and pre-processing the data
 ### 3.1 Mass spectrometry data
