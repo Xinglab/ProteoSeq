@@ -38,7 +38,7 @@ onsuccess:
 onerror:
     print('workflow error')
 
-DEFAULT_MEM_MB=16 * 1024  # 16 GB
+DEFAULT_MEM_MB=8 * 1024  # 8 GB
 DEFAULT_TIME_HOURS=12
 
 if not os.path.exists(config['msgf_path']):
