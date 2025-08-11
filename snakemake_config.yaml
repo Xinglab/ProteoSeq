@@ -51,10 +51,10 @@ train_fdr: 0.05
 test_fdr: 0.05
 qvalue_cutoff: 0.05
 # Resource allocation
-msgf_mem_gb: 48
+msgf_mem_gb: 8
 msgf_threads: 8
 msgf_time_hr: 12
-percolator_mem_gb: 16
+percolator_mem_gb: 8
 percolator_threads: 8
 percolator_time_hr: 12
 # Decoy database construction method, if both are on, will first reverse each sequence and then shuffle each sequence
