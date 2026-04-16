@@ -102,16 +102,6 @@ def print_theta(output_file, theta_t, idx):
     output_theta.close()
 
 
-def print_count(output_file, z_total):
-    output_count = open(output_file, 'w')
-    output_count.write('#%s\t%s\n'%('gene_name', 'peptide_count'))
-    for _ in range(len(z_total)):
-        gene_count = z_total[_]
-        gene_name = all_mapped_gene_list[_]
-        output_count.write('%s\t%.2f\n'%(gene_name, gene_count))
-    output_count.close()
-
-
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Perform EM algorithm to calculate gene level peptide abundance.')
     parser.add_argument('-i', '--index_file', help='Index file for protein sequences. Required', type=str, required=True)
@@ -142,7 +132,8 @@ if __name__ == '__main__':
         gene_name = arr[header_dict['gene_name']]
         if gene_id in ['', 'NA']:
             continue
-        protein_idx_all_gene_dict.setdefault(protein_idx, set()).add((gene_name, gene_id))
+        gene_key = (gene_name, gene_id)
+        protein_idx_all_gene_dict.setdefault(protein_idx, set()).add(gene_key)
         uniprot_gene_to_ensg_dict[gene_name] = gene_id
 
     for line in open(index_file, 'r'):
@@ -159,9 +150,11 @@ if __name__ == '__main__':
             continue
         gene_id = uniprot_gene_to_ensg_dict.get(gene_name, '')
         if gene_id == '':
-            protein_idx_all_gene_dict.setdefault(protein_idx, set()).add((gene_name, '%s:%s'%(arr[header_dict['ORF_type']], arr[header_dict['seq_id']].split('-')[0])))
+            gene_key = (gene_name, '%s:%s'%(arr[header_dict['ORF_type']], arr[header_dict['seq_id']].split('-')[0]))
+            protein_idx_all_gene_dict.setdefault(protein_idx, set()).add(gene_key)
         else:
-            protein_idx_all_gene_dict.setdefault(protein_idx, set()).add((gene_name, gene_id))
+            gene_key = (gene_name, gene_id)
+            protein_idx_all_gene_dict.setdefault(protein_idx, set()).add(gene_key)
 
     sample_list = []
     sample_peptide_count_dict = {}
@@ -205,10 +198,10 @@ if __name__ == '__main__':
         all_mapped_gene_idx_dict = {}
         idx = 0
         for peptide_seq, mapped_gene_set in peptide_mapped_gene_dict_for_training.items():
-            for gene_name in mapped_gene_set:
-                gene_idx = all_mapped_gene_idx_dict.get(gene_name, -1)
+            for gene_key in mapped_gene_set:
+                gene_idx = all_mapped_gene_idx_dict.get(gene_key, -1)
                 if gene_idx < 0:
-                    all_mapped_gene_idx_dict[gene_name] = idx
+                    all_mapped_gene_idx_dict[gene_key] = idx
                     idx += 1
 
         all_mapped_gene_list = sorted(all_mapped_gene_idx_dict, key=lambda k:all_mapped_gene_idx_dict[k])
@@ -280,8 +273,8 @@ if __name__ == '__main__':
             if dist < epsilon:
                 for _ in range(len(z_total)):
                     gene_count = z_total[_]
-                    gene_name = all_mapped_gene_list[_]
-                    sample_gene_count_dict.setdefault(gene_name, {})[sample] = gene_count
+                    gene_key = all_mapped_gene_list[_]
+                    sample_gene_count_dict.setdefault(gene_key, {})[sample] = gene_count
                 break
             del z_t1
         
@@ -289,17 +282,14 @@ if __name__ == '__main__':
             print('Does not converge after %d times iteration in sample: %s'%(max_iter, sample))
             for _ in range(len(z_total)):
                 gene_count = z_total[_]
-                gene_name = all_mapped_gene_list[_]
-                sample_gene_count_dict.setdefault(gene_name, {})[sample] = gene_count
+                gene_key = all_mapped_gene_list[_]
+                sample_gene_count_dict.setdefault(gene_key, {})[sample] = gene_count
     
     output_count = open(output_file, 'w')
     output_count.write('#%s\t%s\t%s\n'%('gene_name', 'gene_id', '\t'.join(sample_list)))
-    for gene_name in sorted(sample_gene_count_dict):
-        gene_count_dict = sample_gene_count_dict[gene_name]
+    for gene_key in sorted(sample_gene_count_dict):
+        gene_count_dict = sample_gene_count_dict[gene_key]
         gene_count_list = [str(gene_count_dict.get(_,0)) for _ in sample_list]
-        output_count.write('%s\t%s\n'%('\t'.join(gene_name), '\t'.join(gene_count_list)))
+        output_count.write('%s\t%s\t%s\n'%(gene_key[0], gene_key[1], '\t'.join(gene_count_list)))
     output_count.close()
-
-
-
 
