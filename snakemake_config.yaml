@@ -47,9 +47,14 @@ results_dir: 'test_output/results'
 temporary_dir: 'test_output/tmp'
 visualization_dir: 'test_output/visualization'
 # Percolator configuration
-train_fdr: 0.05
-test_fdr: 0.05
-qvalue_cutoff: 0.05
+train_fdr: 0.01
+test_fdr: 0.01
+# PSM-level FDR control
+qvalue_cutoff: 0.01
+# Set group_specific_fdr to true to enable group-specific FDR control
+group_specific_fdr: false
+group_specific_annotated_qvalue_cutoff: 0.01
+group_specific_novel_qvalue_cutoff: 0.01
 # Resource allocation
 msgf_mem_gb: 8
 msgf_threads: 8
@@ -64,9 +69,12 @@ shuffle: false
 enable_visualization: true
 # Visualize the spectra matched to novel peptides
 spectra_visualization: true
-# Predict gene level expression by EM algorithm
-report_intensity: true
+# Predict gene-level protein abundance by EM algorithm
 predict_gene_by_intensity: true
 predict_gene_by_PSM_count: true
+report_intensity: true
+# Set to true to turn on median-based normalization for peptide intensity and protein intensity
+normalization_intensity: false
+# Path to script directory and conda_wrapper
 scripts_dir: 'scripts'
 conda_wrapper: conda_wrapper

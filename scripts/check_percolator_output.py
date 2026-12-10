@@ -31,8 +31,8 @@ if __name__ == '__main__':
         else:
             for line in open(percolator_log,'r'):
                 if line.find('No targets found') >= 0:
-                 output = open(output_file, 'w')
-                 output.close()
-                 print('Percolator is successfully run,  whereas no significant targets found. Touch a empty output for downstream process.')
+                    output = open(output_file, 'w')
+                    output.close()
+                    print('Percolator is successfully run,  whereas no significant targets found. Touch a empty output for downstream process.')
 
 

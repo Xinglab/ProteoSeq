@@ -346,6 +346,7 @@ if __name__ == '__main__':
     del peptide_seq_dict
     print('Total %d peptides found in the input fasta file.'%(len(peptide_list)))
 
+    unmapped_peptide_set = set()
     processed_count = 0
     batch_size = 10000
     for i in range(0, len(peptide_list), batch_size):

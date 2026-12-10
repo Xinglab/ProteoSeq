@@ -91,8 +91,12 @@ def all_input(wildcards):
         inputs['gene_abun']=os.path.join(config['results_dir'], 'all_gene_level_count.txt')
     if config['report_intensity']:
         inputs['intensity'] = os.path.join(config['results_dir'], 'all_sig_psms_intensity.log2.txt')
+        if config['normalization_intensity']:
+            inputs['normalized_intensity'] = os.path.join(config['results_dir'], 'all_sig_psms_intensity.normalized.txt')
     if (config['predict_gene_by_intensity']) and (config['report_intensity']):
         inputs['gene_abun_intensity']=os.path.join(config['results_dir'], 'all_gene_level_intensity.log2.txt')
+        if config['normalization_intensity']:
+            inputs['normalized_gene_abun_intensity'] = os.path.join(config['results_dir'], 'all_gene_level_intensity.normalized.txt')
     return inputs
 
 
@@ -104,7 +108,12 @@ rule all:
 
 def get_rna_gtf(wildcards):
     if not config['predict_ORF']:
-        return config['RNA_gtf']
+        if config['RNA_gtf'].endswith('.gff3'):
+            return os.path.join(config['temporary_dir'], 'protein_db', 'formatted_input_rna_gtf.gtf'),
+        if config['RNA_gtf'].endswith('.gff'):
+            return os.path.join(config['temporary_dir'], 'protein_db', 'formatted_input_rna_gtf.gtf'),
+        else:
+            return config['RNA_gtf']
     return os.path.join(config['reference_dir'], 'protein_predicted.gtf')
 
 
@@ -256,9 +265,39 @@ rule filter_ptc_in_uniprot:
         ' >> {log.out} 2>&1'
 
 
+rule convert_gff3_to_gtf:
+    input:
+        gff3=config['RNA_gtf'],
+    output:
+        gtf=os.path.join(config['temporary_dir'], 'protein_db', 'formatted_input_rna_gtf.gtf'),
+    params:
+        conda_wrapper=config['conda_wrapper'],
+        scripts=config['scripts_dir'],
+    log:
+        out=os.path.join(config['log_dir'], 'convert_gff3_to_gtf.log'),
+    resources:
+        mem_mb=DEFAULT_MEM_MB,
+        time_hours=DEFAULT_TIME_HOURS,
+    shell:
+        'echo \"Command: bash {params.conda_wrapper} python {params.scripts}/convert_gff3_to_gtf.py'
+        ' -i {input.gff3} -o {output.gtf}\"'
+        ' && '
+        'bash {params.conda_wrapper} python {params.scripts}/convert_gff3_to_gtf.py'
+        ' -i {input.gff3} -o {output.gtf}'
+        ' >> {log.out} 2>&1'
+
+
+def select_input_rna_gtf(wildcards):
+    if config['RNA_gtf'].endswith('.gff3'):
+        return os.path.join(config['temporary_dir'], 'protein_db', 'formatted_input_rna_gtf.gtf')
+    elif config['RNA_gtf'].endswith('.gff'):
+        return os.path.join(config['temporary_dir'], 'protein_db', 'formatted_input_rna_gtf.gtf')
+    return config['RNA_gtf']
+
+
 rule annotate_gtf:
     input:
-        sample_gtf=config['RNA_gtf'],
+        sample_gtf=select_input_rna_gtf,
         genome_gtf=get_genome_gtf,
     output:
         gtf=os.path.join(config['temporary_dir'], 'protein_db', '1_annotated_wCDS.gtf'),
@@ -717,6 +756,7 @@ rule annotate_index_table_w_rna_by_rna_gtf:
         ' -i {input.index_table} -o {output.index_table} -g {input.gtf}'
         ' >> {log.out} 2>&1'
 
+
 def select_final_index(wildcards):
     if (config['protein_fasta']) and (config['protein_fasta'] != ''): #Ignore config['RNA_gtf'], only annotate with gencode_gtf
         return os.path.join(config['temporary_dir'], 'protein_db', 'protein_db.index.tmp1')
@@ -848,7 +888,7 @@ rule run_msgf_target:
         buildSA=os.path.join(config['reference_dir'], 'buildSA.done'),
         msgf_config=lambda wildcards: DATASET_CONFIG[wildcards.dataset],
     output:
-        mzid_target=os.path.join(config['work_dir'], '{dataset}/{ms_run}.mzid'),
+        mzid_target=os.path.join(config['work_dir'], '{dataset}', '{ms_run}.mzid'),
         mzid_decoy=os.path.join(config['work_dir'], '{dataset}', '{ms_run}.mimic.mzid'),
     group: 'msgfpercolator'
     log:
@@ -904,7 +944,8 @@ rule run_percolator:
     input:
         pin=os.path.join(config['work_dir'], '{dataset}', '{ms_run}.pin'),
     output:
-        psms=os.path.join(config['temporary_dir'], 'work_dir', '{dataset}', '{ms_run}.tmp'),
+        target_psms=os.path.join(config['temporary_dir'], 'work_dir', '{dataset}', '{ms_run}.target_tmp'),
+        decoy_psms=os.path.join(config['temporary_dir'], 'work_dir', '{dataset}', '{ms_run}.decoy_tmp'),
     group: 'msgfpercolator'
     log:
         out=os.path.join(config['log_dir'], '{dataset}/{ms_run}_percolator.log'),
@@ -918,27 +959,28 @@ rule run_percolator:
         time_hours=config['percolator_time_hr'],
     shell:
         'echo \"Command: bash {params.conda_wrapper} percolator {input.pin}'
-        ' -m {output.psms} --num-threads {threads}'
+        ' --results-psms {output.target_psms} --decoy-results-psms {output.decoy_psms}'
         ' --trainFDR {params.train_fdr} --testFDR {params.test_fdr}'
-        ' --only-psms --search-input separate\"'
+        ' --only-psms --search-input separate --num-threads {threads}\"'
         ' > {log.out}'
         ' && '
         'bash {params.conda_wrapper} percolator {input.pin}'
-        ' -m {output.psms} --num-threads {threads}'
+        ' --results-psms {output.target_psms} --decoy-results-psms {output.decoy_psms}'
         ' --trainFDR {params.train_fdr} --testFDR {params.test_fdr}'
-        ' --only-psms --search-input separate'
+        ' --only-psms --search-input separate --num-threads {threads}'
         ' >> {log.out} 2>&1'
+
         
-        
-rule check_percolator_output:
+rule check_percolator_target_output:
     input:
-        psms=os.path.join(config['temporary_dir'], 'work_dir', '{dataset}', '{ms_run}.tmp'),
+        psms=os.path.join(config['temporary_dir'], 'work_dir', '{dataset}', '{ms_run}.target_tmp'),
     output:
-        psms=os.path.join(config['temporary_dir'], 'work_dir', '{dataset}', '{ms_run}.percolator_psms'),
+        psms=os.path.join(config['temporary_dir'], 'work_dir', '{dataset}', '{ms_run}.target_psms'),
     group: 'msgfpercolator'
     log:
-        out=os.path.join(config['log_dir'], '{dataset}/{ms_run}_percolator_check.log'),
+        out=os.path.join(config['log_dir'], '{dataset}/{ms_run}_percolator_target_check.log'),
     params:
+        percolator_log=os.path.join(config['log_dir'], '{dataset}/{ms_run}_percolator.log'),
         scripts=config['scripts_dir'],
         conda_wrapper=config['conda_wrapper'],
     threads: config['percolator_threads']
@@ -947,17 +989,89 @@ rule check_percolator_output:
         time_hours=config['percolator_time_hr'],
     shell:
         'echo \"Command: bash {params.conda_wrapper} python {params.scripts}/check_percolator_output.py'
-        ' -i {input.psms} -l {log.out} -o {output.psms}\"'
+        ' -i {input.psms} -l {params.percolator_log} -o {output.psms}\"'
         ' > {log.out}'
         ' && '
         'bash {params.conda_wrapper} python {params.scripts}/check_percolator_output.py'
-        ' -i {input.psms} -l {log.out} -o {output.psms}'
+        ' -i {input.psms} -l {params.percolator_log} -o {output.psms}'
         ' >> {log.out} 2>&1'
+
+
+rule check_percolator_decoy_output:
+    input:
+        psms=os.path.join(config['temporary_dir'], 'work_dir', '{dataset}', '{ms_run}.decoy_tmp'),
+    output:
+        psms=os.path.join(config['temporary_dir'], 'work_dir', '{dataset}', '{ms_run}.decoy_psms'),
+    group: 'msgfpercolator'
+    log:
+        out=os.path.join(config['log_dir'], '{dataset}/{ms_run}_percolator_decoy_check.log'),
+    params:
+        percolator_log=os.path.join(config['log_dir'], '{dataset}/{ms_run}_percolator.log'),
+        scripts=config['scripts_dir'],
+        conda_wrapper=config['conda_wrapper'],
+    threads: config['percolator_threads']
+    resources:
+        mem_mb=config['percolator_mem_gb'] * 1024,
+        time_hours=config['percolator_time_hr'],
+    shell:
+        'echo \"Command: bash {params.conda_wrapper} python {params.scripts}/check_percolator_output.py'
+        ' -i {input.psms} -l {params.percolator_log} -o {output.psms}\"'
+        ' > {log.out}'
+        ' && '
+        'bash {params.conda_wrapper} python {params.scripts}/check_percolator_output.py'
+        ' -i {input.psms} -l {params.percolator_log} -o {output.psms}'
+        ' >> {log.out} 2>&1'
+
+
+rule calculate_group_fdr:
+    input:
+        target_psms=os.path.join(config['temporary_dir'], 'work_dir', '{dataset}', '{ms_run}.target_psms'),
+        decoy_psms=os.path.join(config['temporary_dir'], 'work_dir', '{dataset}', '{ms_run}.decoy_psms'),
+        index_table=os.path.join(config['reference_dir'], 'protein_db.index.txt'),
+    output:
+        psms=os.path.join(config['temporary_dir'], 'work_dir', '{dataset}', '{ms_run}.grouped_psms'),
+    group: 'msgfpercolator'
+    log:
+        out=os.path.join(config['log_dir'], '{dataset}/{ms_run}_calculate_group_fdr.log'),
+    params:
+        scripts=config['scripts_dir'],
+        conda_wrapper=config['conda_wrapper'],
+    threads: config['percolator_threads']
+    resources:
+        mem_mb=config['percolator_mem_gb'] * 1024,
+        time_hours=config['percolator_time_hr'],
+    shell:
+        'echo \"Command: bash {params.conda_wrapper} python {params.scripts}/calculate_group_fdr.py'
+        ' -t {input.target_psms} -d {input.decoy_psms} -r {input.index_table} -o {output.psms}\"'
+        ' > {log.out}'
+        ' && '
+        'bash {params.conda_wrapper} python {params.scripts}/calculate_group_fdr.py'
+        ' -t {input.target_psms} -d {input.decoy_psms} -r {input.index_table} -o {output.psms}'
+        ' >> {log.out} 2>&1'
+
+
+def get_input_psms(wildcards):
+    if not config['group_specific_fdr']:
+        return os.path.join(config['temporary_dir'], 'work_dir', '{dataset}', '{ms_run}.target_psms')
+    return os.path.join(config['temporary_dir'], 'work_dir', '{dataset}', '{ms_run}.grouped_psms')
+
+
+def get_filter_psm_cmd(wildcards):
+    if config['group_specific_fdr']:
+        cmd = 'filter_significant_psms_by_group_fdr.py'
+        cmd += ' --qvalue_column group_q_value --group_column orf_type --groups Annotated Novel'
+        cmd += ' --cutoffs {} {}'.format(
+            config['group_specific_annotated_qvalue_cutoff'],
+            config['group_specific_novel_qvalue_cutoff'],
+        )
+    else:
+        cmd = 'filter_significant_psms.py -f {}'.format(config['qvalue_cutoff'])
+    return cmd
 
 
 rule filter_significant_psms:
     input:
-        psms=os.path.join(config['temporary_dir'], 'work_dir', '{dataset}', '{ms_run}.percolator_psms'),
+        psms=get_input_psms,
         pin=os.path.join(config['work_dir'], '{dataset}', '{ms_run}.pin'),
     output:
         psms=os.path.join(config['work_dir'], '{dataset}', '{ms_run}.sig.psms'),
@@ -966,19 +1080,19 @@ rule filter_significant_psms:
     log:
         out=os.path.join(config['log_dir'], '{dataset}/{ms_run}_filter_psms.log'),
     params: 
-        fdr=config['qvalue_cutoff'],
+        filter_psm_cmd=get_filter_psm_cmd,
         conda_wrapper=config['conda_wrapper'],
         scripts=config['scripts_dir'],
     resources:
         mem_mb=DEFAULT_MEM_MB,
         time_hours=DEFAULT_TIME_HOURS,
     shell:
-        'echo \"Command: bash {params.conda_wrapper} python {params.scripts}/filter_significant_psms.py'
-        ' -i {input.psms} -o {output.psms} -f {params.fdr}\"'
+        'echo \"Command: bash {params.conda_wrapper} python {params.scripts}/{params.filter_psm_cmd}'
+        ' -i {input.psms} -o {output.psms}\"'
         ' > {log.out}'
         ' && '
-        'bash {params.conda_wrapper} python {params.scripts}/filter_significant_psms.py'
-        ' -i {input.psms} -o {output.psms} -f {params.fdr}'
+        'bash {params.conda_wrapper} python {params.scripts}/{params.filter_psm_cmd}'
+        ' -i {input.psms} -o {output.psms}'
         ' >> {log.out} 2>&1'
         ' && '
         'echo \"Command: bash {params.conda_wrapper} python {params.scripts}/filter_significant_pin_by_psms.py'
@@ -1558,5 +1672,52 @@ rule convert_gene_intensity_log2:
         ' && '
         'bash {params.conda_wrapper} python {params.scripts}/convert_expression_to_log2.py'
         ' -i {input.gene_table} -o {output.gene_table} --columns 1,2'
+        ' >> {log.out} 2>&1'
+
+
+
+rule normalize_peptide_intensity_by_median:
+    input:
+        peptide_table=os.path.join(config['results_dir'], 'all_sig_psms_intensity.log2.txt'),
+    output:
+        peptide_table=os.path.join(config['results_dir'], 'all_sig_psms_intensity.normalized.txt'),
+    params:
+        conda_wrapper=config['conda_wrapper'],
+        scripts=config['scripts_dir'],
+    log:
+        out=os.path.join(config['log_dir'], 'normalize_peptide_intensity_by_median.log'),
+    resources:
+        mem_mb=DEFAULT_MEM_MB,
+        time_hours=DEFAULT_TIME_HOURS,
+    shell:
+        'echo \"Command: bash {params.conda_wrapper} python {params.scripts}/normalize_intensity.py'
+        ' -i {input.peptide_table} -o {output.peptide_table} --skipped_columns 1,2 --input_log2\"'
+        ' >> {log.out}'
+        ' && '
+        'bash {params.conda_wrapper} python {params.scripts}/normalize_intensity.py'
+        ' -i {input.peptide_table} -o {output.peptide_table} --skipped_columns 1,2 --input_log2'
+        ' >> {log.out} 2>&1'
+
+
+rule normalize_gene_intensity_by_median:
+    input:
+        gene_table=os.path.join(config['results_dir'], 'all_gene_level_intensity.log2.txt'),
+    output:
+        gene_table=os.path.join(config['results_dir'], 'all_gene_level_intensity.normalized.txt'),
+    params:
+        conda_wrapper=config['conda_wrapper'],
+        scripts=config['scripts_dir'],
+    log:
+        out=os.path.join(config['log_dir'], 'normalize_gene_intensity_by_median.log'),
+    resources:
+        mem_mb=DEFAULT_MEM_MB,
+        time_hours=DEFAULT_TIME_HOURS,
+    shell:
+        'echo \"Command: bash {params.conda_wrapper} python {params.scripts}/normalize_intensity.py'
+        ' -i {input.gene_table} -o {output.gene_table} --skipped_columns 1,2 --input_log2\"'
+        ' >> {log.out}'
+        ' && '
+        'bash {params.conda_wrapper} python {params.scripts}/normalize_intensity.py'
+        ' -i {input.gene_table} -o {output.gene_table} --skipped_columns 1,2 --input_log2'
         ' >> {log.out} 2>&1'
 

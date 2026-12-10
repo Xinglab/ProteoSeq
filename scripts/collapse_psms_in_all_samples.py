@@ -32,12 +32,12 @@ if __name__ == '__main__':
                 for i in range(len(arr)):
                     header_dict[arr[i]] = i
                 continue
-            peptide_seq = arr[4].upper()
+            peptide_seq = arr[header_dict['peptide']].upper()
             #peptide_seq = re.sub('\[UNIMOD:\d+\]', '', peptide_seq.split('.')[1])
             peptide_seq = re.sub('\[.+?\]', '', peptide_seq)
             peptide_seq = re.findall('\.(.+)\.', peptide_seq)[0]
             peptide_sample_count_dict[peptide_seq][sample] = peptide_sample_count_dict.setdefault(peptide_seq, {}).get(sample, 0) + 1
-            tx_id_all = ';'.join(arr[5:])
+            tx_id_all = ';'.join(arr[header_dict['proteinIds']:])
             peptide_tx_dict.setdefault(peptide_seq, set()).add(tx_id_all)
 
     peptide_to_protein_dict = {}

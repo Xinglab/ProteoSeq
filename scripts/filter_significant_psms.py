@@ -13,12 +13,14 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Select significant PSMs in Percolator output.')
     parser.add_argument('-i', '--input_file', help='Input file from Percolator. Required', type=str, required=True)
     parser.add_argument('-o', '--output_file', help='Output file', type=str)
-    parser.add_argument('-f', '--fdr', help='Fdr threshold, default=0.05', type=float, default='0.05')
+    parser.add_argument('-c', '--qvalue_column', help='Column name for FDR threshold, default=q-value', type=str, default='q-value')
+    parser.add_argument('-f', '--fdr', help='FDR threshold, default=0.05', type=float, default='0.05')
     args = parser.parse_args()
 
     input_file = args.input_file
     output_file = args.output_file
     fdr_thred = float(args.fdr)
+    qvalue_column = args.qvalue_column
 
     output = open(output_file, 'w')
     header_dict = {}
@@ -29,7 +31,7 @@ if __name__ == '__main__':
                 header_dict[arr[i]] = i
             output.write(line)
             continue
-        qvalue = float(arr[header_dict['q-value']])
+        qvalue = float(arr[header_dict[qvalue_column]])
         if qvalue >= fdr_thred:
             continue
         output.write(line)
