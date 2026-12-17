@@ -18,8 +18,66 @@ function install_conda() {
   conda deactivate || return 1
 }
 
+function install_msgf() {
+  local ORIG_DIR="$(pwd)" || return 1
+
+  local MSGF_DIR="${SCRIPT_DIR}/msgf_plus"
+  mkdir -p "${MSGF_DIR}" || return 1
+  cd "${MSGF_DIR}" || return 1
+  local BASE_URL='https://github.com/MSGFPlus/msgfplus/releases/download'
+  local ZIP_NAME='MSGFPlus_v20210906.zip'
+  local FULL_URL="${BASE_URL}/v2021.09.06/${ZIP_NAME}"
+  if [[ ! -f "${ZIP_NAME}" ]]; then
+    echo curl -L "${FULL_URL}" -O || return 1
+    curl -L "${FULL_URL}" -O || return 1
+  fi
+
+  local JAR_NAME='MSGFPlus.jar'
+  if [[ ! -f "${JAR_NAME}" ]]; then
+    echo unzip "${ZIP_NAME}" || return 1
+    unzip "${ZIP_NAME}" || return 1
+  fi
+
+  cd "${ORIG_DIR}" || return 1
+
+  # Use D as the sed delimiter character.
+  # Escape any D in the $MSGF_DIR
+  local ESCAPED_MSGF_DIR=''
+  for (( i=0; i<${#MSGF_DIR}; i++ )); do
+    local CHAR="${MSGF_DIR:$i:1}"
+    if [[ "${CHAR}" = 'D' ]]; then
+      ESCAPED_MSGF_DIR="${ESCAPED_MSGF_DIR}\D"
+    else
+      ESCAPED_MSGF_DIR="${ESCAPED_MSGF_DIR}${CHAR}"
+    fi
+  done
+
+  local FIND_PATTERN="msgf_path: '/path/to/msgfplus/MSGFPlus.jar'"
+  local REPLACE_PATTERN="msgf_path: '${ESCAPED_MSGF_DIR}/${JAR_NAME}'"
+  local CONFIG_PATH="${SCRIPT_DIR}/snakemake_config.yaml"
+  echo "Checking msgf_path in ${CONFIG_PATH}" || return 1
+  local OLD_MSGF_PATH=$(grep 'msgf_path:' "${CONFIG_PATH}")
+  if [[ $? -ne 0 ]]; then
+    echo "msgf_path: not found in ${CONFIG_PATH}"
+    return 1
+  fi
+
+  # Replace msgf_path in the config.
+  echo sed -i "sD${FIND_PATTERN}D${REPLACE_PATTERN}D" "${CONFIG_PATH}" || return 1
+  sed -i "sD${FIND_PATTERN}D${REPLACE_PATTERN}D" "${CONFIG_PATH}" || return 1
+  local NEW_MSGF_PATH=$(grep 'msgf_path:' "${CONFIG_PATH}") || return 1
+  if [[ "${OLD_MSGF_PATH}" = "${NEW_MSGF_PATH}" ]]; then
+    echo "Did not change config value from: ${OLD_MSGF_PATH}" || return 1
+    return 0
+  fi
+
+  echo "changed ${OLD_MSGF_PATH}" || return 1
+  echo "to ${NEW_MSGF_PATH}" || return 1
+}
+
 function install() {
   install_conda || return 1
+  install_msgf || return 1
 }
 
 function main() {
