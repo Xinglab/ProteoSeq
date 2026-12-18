@@ -9,7 +9,7 @@ function set_conda_env_prefix() {
 
   cd "${ORIG_DIR}" || return 1
 
-  CONDA_ENV_PREFIX="${HOME}/proteoseq"
+  CONDA_ENV_PREFIX="${SCRIPT_DIR}/proteoseq"
 }
 
 function main() {

@@ -152,7 +152,8 @@ rule download_genome_fasta:
         mem_mb=DEFAULT_MEM_MB,
         time_hours=DEFAULT_TIME_HOURS,
     shell:
-        'curl \'{params.genome_fasta_url}\' -o {output.genome_fasta}.gz >> {log.out} 2>&1'
+        'curl --retry 20 --retry-delay 5 --retry-connrefused --retry-max-time 0 --http1.1 --tlsv1.2 --tls-max 1.2 -f'
+        ' -L \'{params.genome_fasta_url}\' -o {output.genome_fasta}.gz >> {log.out} 2>&1'
         ' && '
         'gunzip {output.genome_fasta}.gz >> {log.out} 2>&1'
 
@@ -168,7 +169,8 @@ rule download_gencode_gtf:
         mem_mb=DEFAULT_MEM_MB,
         time_hours=DEFAULT_TIME_HOURS,
     shell:
-        'curl \'{params.gencode_gtf_url}\' -o {output.gencode_gtf}.gz > {log.out} 2>&1'
+        'curl --retry 20 --retry-delay 5 --retry-connrefused --retry-max-time 0 --http1.1 --tlsv1.2 --tls-max 1.2 -f'
+        ' -L \'{params.gencode_gtf_url}\' -o {output.gencode_gtf}.gz >> {log.out} 2>&1'
         ' && '
         'gunzip {output.gencode_gtf}.gz >> {log.out} 2>&1'
 
@@ -184,7 +186,8 @@ rule download_gencode_protein:
         mem_mb=DEFAULT_MEM_MB,
         time_hours=DEFAULT_TIME_HOURS,
     shell:
-        'curl \'{params.gencode_protein_url}\' -o {output.gencode_protein}.gz > {log.out} 2>&1'
+        'curl --retry 20 --retry-delay 5 --retry-connrefused --retry-max-time 0 --http1.1 --tlsv1.2 --tls-max 1.2 -f'
+        ' -L \'{params.gencode_protein_url}\' -o {output.gencode_protein}.gz >> {log.out} 2>&1'
         ' && '
         'gunzip {output.gencode_protein}.gz >> {log.out} 2>&1'
 
@@ -202,7 +205,10 @@ rule download_uniprot_reference:
         mem_mb=DEFAULT_MEM_MB,
         time_hours=DEFAULT_TIME_HOURS,
     shell:
-        'curl \'{params.uniprot_url}\' | tar zxvf - -C {params.dir} \'uniprot_sprot.fasta.gz\' \'uniprot_sprot_varsplic.fasta.gz\' > {log.out} 2>&1'
+        'curl --retry 20 --retry-delay 5 --retry-connrefused --retry-max-time 0 --http1.1 --tlsv1.2 --tls-max 1.2 -f'
+        ' -L \'{params.uniprot_url}\' -o {params.dir}/uniprot_sprot.tar.gz >> {log.out} 2>&1'
+        ' && '
+        'tar zxvf {params.dir}/uniprot_sprot.tar.gz -C {params.dir} \'uniprot_sprot.fasta.gz\' \'uniprot_sprot_varsplic.fasta.gz\' >> {log.out} 2>&1'
         ' && '
         'gunzip {output.uniprot}.gz >> {log.out} 2>&1'
         ' && '
